@@ -48,7 +48,12 @@ jobs:
           PG_ZIP="${TOOL_INPUT_CACHE}/${PG_WINDOWS_PACKAGE_URL##*/}"
           "${SCRIPTS}/verified-fetch.sh" fetch "$PG_WINDOWS_PACKAGE_URL" "$PG_WINDOWS_SHA256" "$PG_ZIP"
           mkdir -p /tmp/pg
-          tar -xf "$PG_ZIP" -C /tmp/pg
+          PG_OUT_WIN="$(cygpath -w /tmp/pg)"
+          if command -v 7z >/dev/null 2>&1; then
+            7z x -y "$PG_ZIP" "-o${PG_OUT_WIN}" >/dev/null
+          else
+            powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '${PG_ZIP}' -DestinationPath '${PG_OUT_WIN}' -Force"
+          fi
           cp /tmp/pg/pgsql/bin/pg_dump.exe /tmp/pg/pgsql/bin/pg_restore.exe /tmp/pg/pgsql/bin/psql.exe "$OUT"/
           cp /tmp/pg/pgsql/bin/*.dll "$OUT"/
           (cd "$OUT" && sha256sum * | tee checksums.txt)
@@ -67,7 +72,12 @@ jobs:
           MARIADB_ZIP="${TOOL_INPUT_CACHE}/${MARIADB_WINDOWS_PACKAGE_URL##*/}"
           "${SCRIPTS}/verified-fetch.sh" fetch "$MARIADB_WINDOWS_PACKAGE_URL" "$MARIADB_WINDOWS_SHA256" "$MARIADB_ZIP"
           mkdir -p /tmp/mariadb
-          tar -xf "$MARIADB_ZIP" -C /tmp/mariadb
+          MARIADB_OUT_WIN="$(cygpath -w /tmp/mariadb)"
+          if command -v 7z >/dev/null 2>&1; then
+            7z x -y "$MARIADB_ZIP" "-o${MARIADB_OUT_WIN}" >/dev/null
+          else
+            powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '${MARIADB_ZIP}' -DestinationPath '${MARIADB_OUT_WIN}' -Force"
+          fi
           WINROOT="/tmp/mariadb/mariadb-${MARIADB_TOOLS_VERSION}-winx64"
           cp "$WINROOT"/bin/mariadb-dump.exe "$WINROOT"/bin/mariadb.exe "$OUT"/
           cp "$WINROOT"/lib/libmariadb.dll "$OUT"/
