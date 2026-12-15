@@ -47,7 +47,8 @@ jobs:
           mkdir -p "$OUT"
           PG_ZIP="${TOOL_INPUT_CACHE}/${PG_WINDOWS_PACKAGE_URL##*/}"
           "${SCRIPTS}/verified-fetch.sh" fetch "$PG_WINDOWS_PACKAGE_URL" "$PG_WINDOWS_SHA256" "$PG_ZIP"
-          unzip -o "$PG_ZIP" -d /tmp/pg
+          mkdir -p /tmp/pg
+          tar -xf "$PG_ZIP" -C /tmp/pg
           cp /tmp/pg/pgsql/bin/pg_dump.exe /tmp/pg/pgsql/bin/pg_restore.exe /tmp/pg/pgsql/bin/psql.exe "$OUT"/
           cp /tmp/pg/pgsql/bin/*.dll "$OUT"/
           (cd "$OUT" && sha256sum * | tee checksums.txt)
@@ -65,7 +66,8 @@ jobs:
           mkdir -p "$OUT"
           MARIADB_ZIP="${TOOL_INPUT_CACHE}/${MARIADB_WINDOWS_PACKAGE_URL##*/}"
           "${SCRIPTS}/verified-fetch.sh" fetch "$MARIADB_WINDOWS_PACKAGE_URL" "$MARIADB_WINDOWS_SHA256" "$MARIADB_ZIP"
-          unzip -o "$MARIADB_ZIP" -d /tmp/mariadb
+          mkdir -p /tmp/mariadb
+          tar -xf "$MARIADB_ZIP" -C /tmp/mariadb
           WINROOT="/tmp/mariadb/mariadb-${MARIADB_TOOLS_VERSION}-winx64"
           cp "$WINROOT"/bin/mariadb-dump.exe "$WINROOT"/bin/mariadb.exe "$OUT"/
           cp "$WINROOT"/lib/libmariadb.dll "$OUT"/
