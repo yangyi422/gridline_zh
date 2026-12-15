@@ -1,0 +1,99 @@
+---
+/**
+ * The landing page: one scroll, composed of one module per section, in the
+ * approved order (spec → Implementation Decisions → Page shape):
+ *
+ *   nav (layout chrome) → hero → Build Offer → feature + supporting detail
+ *   → open-source block → FAQ → footer (layout chrome)
+ *
+ * This file owns two things and no markup of its own:
+ *
+ * 1. **The release-version statement.** `const version` below is one of the two
+ *    version statements the release check reads (`desktop/src/lib/version.test.ts`),
+ *    so it stays here and is passed down to the sections that print it. No
+ *    section may carry a second hard-coded version.
+ * 2. **The structured data**, whose descriptions read the product claim from
+ *    `data/product.json` — the same source as the layout's default description
+ *    and the social preview image.
+ *
+ * The feature timeline (ticket 14) sits between the feature section and the
+ * open-source block, and is one import and one tag here like every other section.
+ */
+import Layout from "../layouts/Layout.astro";
+import HeroSection from "../components/sections/HeroSection.astro";
+import BuildOfferSection from "../components/sections/BuildOfferSection.astro";
+import FeatureSection from "../components/sections/FeatureSection.astro";
+import ThemeShowcase from "../components/sections/ThemeShowcase.astro";
+import TimelineSection from "../components/sections/TimelineSection.astro";
+import OpenSourceSection from "../components/sections/OpenSourceSection.astro";
+import FaqSection from "../components/sections/FaqSection.astro";
+import { faqServedItems } from "../data/faq";
+import product from "../data/product.json";
+import {
+  buildSoftwareApplicationJsonLd,
+  buildFaqJsonLd,
+  buildOrganizationJsonLd,
+  buildWebSiteJsonLd,
+  buildProductJsonLd,
+  buildBreadcrumbJsonLd,
+} from "../lib/seo";
+
+const version = "0.9.2";
+const site = "https://getgridline.app";
+const jsonLd = [
+  buildSoftwareApplicationJsonLd({
+    name: product.name,
+    url: `${site}/`,
+    description: product.description,
+    image: `${site}/og.png`,
+    operatingSystem: "macOS, Windows, Linux",
+    applicationCategory: "DeveloperApplication",
+    offersPrice: 0,
+    offersCurrency: "USD",
+    downloadUrl: "https://github.com/AdrianBonpin/gridline/releases",
+  }),
+  // `faqServedItems` is the grouped order the FAQ section renders, flattened:
+  // the crawled questions are the served questions by construction, not by
+  // two lists happening to agree.
+  buildFaqJsonLd([...faqServedItems]),
+  buildOrganizationJsonLd({
+    name: product.name,
+    url: `${site}/`,
+    logo: `${site}/gridline-icon.svg`,
+    sameAs: [
+      "https://github.com/AdrianBonpin/gridline",
+      "https://x.com/AdrianBonpin",
+    ],
+  }),
+  buildWebSiteJsonLd({
+    name: product.name,
+    url: `${site}/`,
+  }),
+  buildProductJsonLd({
+    name: product.name,
+    url: `${site}/`,
+    description: product.description,
+    image: `${site}/og.png`,
+    offersPrice: 0,
+    offersCurrency: "USD",
+  }),
+  buildBreadcrumbJsonLd([
+    { name: "Home", url: `${site}/` },
+  ]),
+];
+---
+
+{/* `backgroundField`: the decorative canvas is this page's surface. The other
+    pages are held to token and typography compliance (spec → Boundaries). */}
+<Layout title="Gridline, Free Open-Source Database GUI" jsonLd={jsonLd} backgroundField>
+  <HeroSection version={version} />
+  <BuildOfferSection version={version} />
+  <FeatureSection />
+  {/* Supporting detail for the features block: the app's themes and accents. A
+      minor showcase that continues the section above it rather than opening one
+      of its own, and it ships no JavaScript (native radios + CSS only). */}
+  <ThemeShowcase />
+  <TimelineSection />
+  <OpenSourceSection />
+  <FaqSection />
+</Layout>

@@ -1,0 +1,85 @@
+name: Build Windows Installer (ZH)
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+
+      - name: Cache Rust build artifacts
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: './desktop/src-tauri -> target'
+          key: windows-zh-build
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Prepare PostgreSQL client tools (bundled)
+        shell: bash
+        env:
+          TOOL_INPUT_CACHE: ${{ runner.temp }}/gridline-tool-inputs
+        run: |
+          set -euo pipefail
+          SCRIPTS="${GITHUB_WORKSPACE}/scripts"
+          set -a; . "${SCRIPTS}/tool-inputs.env"; set +a
+          mkdir -p "$TOOL_INPUT_CACHE"
+          OUT="${GITHUB_WORKSPACE}/desktop/src-tauri/resources/pg_tools"
+          mkdir -p "$OUT"
+          PG_ZIP="${TOOL_INPUT_CACHE}/${PG_WINDOWS_PACKAGE_URL##*/}"
+          "${SCRIPTS}/verified-fetch.sh" fetch "$PG_WINDOWS_PACKAGE_URL" "$PG_WINDOWS_SHA256" "$PG_ZIP"
+          unzip -o "$PG_ZIP" -d /tmp/pg
+          cp /tmp/pg/pgsql/bin/pg_dump.exe /tmp/pg/pgsql/bin/pg_restore.exe /tmp/pg/pgsql/bin/psql.exe "$OUT"/
+          cp /tmp/pg/pgsql/bin/*.dll "$OUT"/
+          (cd "$OUT" && sha256sum * | tee checksums.txt)
+
+      - name: Prepare MariaDB client tools (bundled)
+        shell: bash
+        env:
+          TOOL_INPUT_CACHE: ${{ runner.temp }}/gridline-tool-inputs
+        run: |
+          set -euo pipefail
+          SCRIPTS="${GITHUB_WORKSPACE}/scripts"
+          set -a; . "${SCRIPTS}/tool-inputs.env"; set +a
+          mkdir -p "$TOOL_INPUT_CACHE"
+          OUT="${GITHUB_WORKSPACE}/desktop/src-tauri/resources/mysql_tools"
+          mkdir -p "$OUT"
+          MARIADB_ZIP="${TOOL_INPUT_CACHE}/${MARIADB_WINDOWS_PACKAGE_URL##*/}"
+          "${SCRIPTS}/verified-fetch.sh" fetch "$MARIADB_WINDOWS_PACKAGE_URL" "$MARIADB_WINDOWS_SHA256" "$MARIADB_ZIP"
+          unzip -o "$MARIADB_ZIP" -d /tmp/mariadb
+          WINROOT="/tmp/mariadb/mariadb-${MARIADB_TOOLS_VERSION}-winx64"
+          cp "$WINROOT"/bin/mariadb-dump.exe "$WINROOT"/bin/mariadb.exe "$OUT"/
+          cp "$WINROOT"/lib/libmariadb.dll "$OUT"/
+          (cd "$OUT" && sha256sum * | tee checksums.txt)
+
+      - name: Build Windows installers (.exe & .msi)
+        working-directory: desktop
+        run: bun run tauri build
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gridline-windows-zh-installers
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error

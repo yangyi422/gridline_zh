@@ -1,0 +1,255 @@
+---
+import "../styles/global.css";
+import Seo from "../components/Seo.astro";
+import SiteNav from "../components/chrome/SiteNav.astro";
+import SiteFooter from "../components/chrome/SiteFooter.astro";
+import BackgroundField from "../components/chrome/BackgroundField.astro";
+import product from "../data/product.json";
+import type { JsonLd } from "../lib/seo";
+
+export interface Props {
+  title: string;
+  description?: string;
+  ogImage?: string;
+  noIndex?: boolean;
+  jsonLd?: JsonLd[];
+  /**
+   * Mount the Background Field behind this page. Off by default: the field is
+   * part of the landing page's own surface, and the site's other pages (`/404`,
+   * `/changelog`, `/roadmap`) are held to token and typography compliance only —
+   * a decorative canvas there would be a redesign the spec puts out of scope.
+   */
+  backgroundField?: boolean;
+}
+
+const {
+  title,
+  // The product claim has one source — `data/product.json` — which the
+  // structured data in `pages/index.astro` and the social preview image
+  // (`scripts/generate-og.mjs`) read too. A page that describes something else
+  // passes its own `description`.
+  description = product.description,
+  ogImage = "/og.png",
+  noIndex = false,
+  jsonLd = [],
+  backgroundField = false,
+} = Astro.props;
+
+const canonicalURL = new URL(Astro.url.pathname, Astro.site);
+const ogImageURL = new URL(ogImage, Astro.site);
+const isProd = import.meta.env.PROD;
+---
+
+<!doctype html>
+<html lang="en" data-theme-auto>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+
+    {/* The theme decision, made before the first paint. `landing.js` is deferred
+        and therefore cannot do this: it would paint the dark theme first and
+        switch afterwards, which is exactly the flash a returning visitor with a
+        light preference sees. This is a classic inline script in the head — no
+        `src`, no `defer`, no module — so it runs while the parser is still in
+        the head, before the body exists and therefore before anything is
+        painted. It is first-party, it loads nothing, and with scripts disabled
+        the page stays dark-first, which is the base state the stylesheet
+        declares. `landing.js` owns the toggle and the system-change listener and
+        writes the same key and the same class. */}
+    <script is:inline>
+      (function () {
+        var root = document.documentElement;
+        var stored = null;
+        try {
+          stored = window.localStorage.getItem("gridline-theme");
+        } catch (error) {
+          /* storage unavailable (private mode, blocked cookies): dark-first base */
+        }
+        var prefersLight = false;
+        try {
+          prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+        } catch (error) {
+          /* no matchMedia: dark-first base */
+        }
+        var light = stored === "light" || (stored !== "dark" && prefersLight);
+        if (light) root.classList.add("light");
+        else root.classList.remove("light");
+        if (stored === "light" || stored === "dark") root.removeAttribute("data-theme-auto");
+        else root.setAttribute("data-theme-auto", "");
+      })();
+    </script>
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalURL} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="icon" type="image/svg+xml" href="/gridline-icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link rel="preload" as="image" href="/og.png" />
+    <link rel="preconnect" href="https://stat.ranio.xyz" crossorigin />
+    <link rel="preconnect" href="https://github.com" />
+    <link rel="dns-prefetch" href="https://stat.ranio.xyz" />
+    <link rel="dns-prefetch" href="https://github.com" />
+
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:image" content={ogImageURL} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Gridline, the open-source database GUI" />
+    <meta property="og:site_name" content="Gridline" />
+    <meta property="og:locale" content="en_US" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageURL} />
+    <meta name="twitter:image:alt" content="Gridline, the open-source database GUI" />
+    <meta name="twitter:site" content="@AdrianBonpin" />
+    <meta name="twitter:creator" content="@AdrianBonpin" />
+
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="color-scheme" content="dark light" />
+
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+
+    <Seo jsonLd={jsonLd} />
+
+    {
+      isProd && (
+        <script
+          src="https://stat.ranio.xyz/api/script.js"
+          data-site-id="846d0ea9e3d0"
+          defer
+        />
+      )
+    }
+  </head>
+  <body>
+    <script src="/landing.js" defer></script>
+
+    {/* Decoration, on the landing page only: out of flow, behind the content,
+        absent from the accessibility tree, and inert if its script never runs. */}
+    {backgroundField && <BackgroundField />}
+
+    <SiteNav />
+
+    <slot />
+
+    <SiteFooter />
+  </body>
+</html>
+
+<style is:global>
+  .nav-link {
+    position: relative;
+    color: var(--text-muted);
+    transition: color 0.2s;
+  }
+  .nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: -2px;
+    width: 0;
+    height: 1px;
+    background: var(--primary);
+    transition: width 0.3s ease;
+  }
+  .nav-link:hover {
+    color: var(--text);
+  }
+  .nav-link:hover::after {
+    width: 100%;
+  }
+  .primary-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: 9999px;
+    background: var(--primary-fill);
+    color: var(--on-primary);
+    font-weight: 500;
+    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .primary-btn:hover {
+    transform: scale(1.02);
+    background: var(--primary-fill-hover);
+    box-shadow: var(--shadow-lift);
+  }
+  .ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-weight: 500;
+    background: transparent;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .ghost-btn:hover {
+    background: var(--surface);
+    border-color: var(--surface-elevated);
+  }
+  .glass-card {
+    padding: 1.5rem;
+    border-radius: 1rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: background 0.2s, transform 0.2s;
+  }
+  .glass-card:hover {
+    background: var(--surface-elevated);
+    transform: translateY(-2px);
+  }
+  .faq-item {
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .faq-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    font-weight: 500;
+    list-style: none;
+  }
+  .faq-summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq-chevron {
+    transition: transform 0.3s;
+    font-size: 1.25rem;
+  }
+  .faq-item[open] .faq-chevron {
+    transform: rotate(180deg);
+  }
+  .faq-body {
+    padding: 0 1.25rem 1.25rem;
+  }
+  /* 44px tall: a `text-sm` line box (20px) plus `py-3` of padding on each side.
+     These links are 20px tall without it, which is a third of the AAA target
+     (2.5.5) and half the AA floor — and a footer is read on a phone with a
+     thumb, so the row pitch is the target here, not the text. The lists drop
+     `space-y-2` in step, because the padding is the spacing now. */
+  .footer-link {
+    transition: color 0.2s, transform 0.2s;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.75rem 0;
+  }
+  .footer-link:hover {
+    color: var(--text);
+    transform: translateX(2px);
+  }
+</style>

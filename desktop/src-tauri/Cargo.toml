@@ -1,0 +1,88 @@
+[package]
+name = "gridline"
+version = "0.9.2"
+description = "An open-source, high-performance database GUI client for PostgreSQL and beyond"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "gridline_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+# Test-only rusqlite capability: `functions` lets a regression test register a
+# real in-database side effect (`bump()`), which is how "this request executed
+# the statement once" is *proven* instead of inferred from returned rows. It is
+# a dev-dependency so the shipped binary keeps the plain `bundled` feature set.
+[dev-dependencies]
+rusqlite = { version = "0.43", features = ["bundled", "functions"] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+# URL percent-encoding for tokio-postgres connection strings (user/password may contain special chars)
+urlencoding = "2"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+# File identity for the "is the dump destination the database itself?" check:
+# device+inode on Unix, volume+file index on Windows, so a symlink or hard link
+# to the source is caught instead of slipping past a string comparison.
+same-file = "1"
+tauri-plugin-dialog = "2"
+tokio = { version = "1", features = ["full"] }
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-uuid-1", "with-serde_json-1"] }
+bytes = "1"
+futures-util = "0.3"
+# chrono/bigdecimal: MySQL DECIMAL and DATE/TIME/DATETIME/TIMESTAMP have no
+# decoder without them, so those columns silently rendered as NULL (#41).
+sqlx = { version = "0.9.1", features = ["runtime-tokio", "mysql", "tls-rustls", "json", "chrono", "bigdecimal", "mysql-rsa"] }
+redis = { version = "0.27", features = ["tokio-comp"] }
+# async-ssh2 is not available at v0.4; using synchronous ssh2 via tokio::task::spawn_blocking per plan's fallback
+# vendored-openssl: link OpenSSL statically so the release binary has NO
+# runtime dependency on the build machine's Homebrew openssl (@/opt/homebrew
+# absolute LC_LOAD_DYLIB — dyld aborts on user machines without it).
+ssh2 = { version = "0.9", features = ["vendored-openssl"] }
+# Process-group supervision for managed tool jobs: terminate the whole child
+# process tree (pg_dump/pg_restore/psql helpers) on cancel or app exit.
+libc = "0.2"
+# SSH host trust (ADR 0001): OpenSSH-style SHA256 fingerprints, key-blob
+# decoding, and HMAC-SHA1 matching of hashed known-hosts entries.
+sha2 = "0.10"
+sha1 = "0.10"
+hmac = "0.12"
+base64 = "0.22"
+deadpool-postgres = { version = "0.14" }
+indexmap = { version = "2", features = ["serde"] }
+tauri-plugin-keyring-store = { version = "0.3.2", default-features = false }
+tokio-postgres-rustls = "0.12"
+# rustls: ring-only crypto provider (no aws-lc-rs / cmake C build); tls12 needed for Postgres
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-pemfile = "2"
+rustls-pki-types = "1"
+rustls-native-certs = "0.7"
+
+# Keychain ACL normalization (explicit SecAccess on stored secrets so items
+# survive app re-signs without permission prompts) — macOS only.
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+security-framework-sys = "2.17"
+# core-foundation: CFString/CFArray/TCFType helpers for the SecAccess FFI
+# (already a transitive dep of security-framework; pinned to the same 0.10 line)
+core-foundation = "0.10"
+
+# Windows/Linux deliver an OS "open with" request as argv. Without this a
+# second double-click would launch a second app instead of forwarding the path
+# to the running one. macOS needs no equivalent: LaunchServices routes to the
+# running app via RunEvent::Opened.
+[target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = "2"
+
